@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "in.ramus.easyshoping"
+    namespace = "com.ramus.easyshoping"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "in.ramus.easyshoping"
+        applicationId = "com.ramus.easyshoping"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
