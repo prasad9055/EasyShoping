@@ -1,16 +1,19 @@
 
 package com.ramus.easyshoping
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -29,6 +32,8 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 
+import com.google.firebase.messaging.FirebaseMessaging
+
 class MainActivity : Activity() {
 
     companion object {
@@ -37,7 +42,11 @@ class MainActivity : Activity() {
 
         private const val FILE_CHOOSER_REQUEST = 1001
 
+        private const val NOTIFICATION_PERMISSION_REQUEST = 2001
+
         private const val STATUS_COLOR = 0xFF121A20.toInt()
+
+        private const val TAG = "EasyShopingFCM"
     }
 
     private lateinit var webView: WebView
@@ -118,8 +127,7 @@ class MainActivity : Activity() {
 
         setContentView(root)
 
-        // IMPORTANT: Handle Android system bar insets.
-        // Website content starts below the status bar.
+        // Handle Android system bar insets
         root.setOnApplyWindowInsetsListener { view, insets ->
 
             val topInset: Int
@@ -157,7 +165,6 @@ class MainActivity : Activity() {
             insets
         }
 
-        // Apply system insets
         root.requestApplyInsets()
 
         // Cookies
@@ -306,6 +313,9 @@ class MainActivity : Activity() {
             }
         )
 
+        // Firebase Push Notification Setup
+        setupFirebaseNotifications()
+
         // Restore or load website
         if (savedInstanceState != null) {
 
@@ -318,6 +328,49 @@ class MainActivity : Activity() {
         } else {
             loadHome()
         }
+    }
+
+    // Firebase notification permission and FCM token
+    private fun setupFirebaseNotifications() {
+
+        // Android 13 and above notification permission
+        if (Build.VERSION.SDK_INT >= 33) {
+
+            if (
+                checkSelfPermission(
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+
+                requestPermissions(
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    NOTIFICATION_PERMISSION_REQUEST
+                )
+            }
+        }
+
+        // Get Firebase Cloud Messaging token
+        FirebaseMessaging.getInstance().token
+            .addOnCompleteListener { task ->
+
+                if (!task.isSuccessful) {
+
+                    Log.e(
+                        TAG,
+                        "FCM token retrieval failed",
+                        task.exception
+                    )
+
+                    return@addOnCompleteListener
+                }
+
+                val token = task.result
+
+                Log.d(TAG, "FCM Token: $token")
+
+                // Next step:
+                // Send this token to PHP website backend.
+            }
     }
 
     private fun createErrorLayout(): LinearLayout {
