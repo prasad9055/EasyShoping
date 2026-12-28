@@ -31,6 +31,12 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.io.OutputStreamWriter
+import java.util.concurrent.Executors
+import android.webkit.CookieManager
 
 import com.google.firebase.messaging.FirebaseMessaging
 
@@ -39,6 +45,13 @@ class MainActivity : Activity() {
     companion object {
         private const val HOME_URL =
             "https://ramusdiagnostics.in/ecommerce/index.php"
+        
+        private var fcmToken: String? = null
+
+private val networkExecutor = Executors.newSingleThreadExecutor()
+
+private val tokenApiUrl =
+    "https://ramusdiagnostics.in/ecommerce/api/register_device_token.php"
 
         private const val FILE_CHOOSER_REQUEST = 1001
 
@@ -237,12 +250,16 @@ class MainActivity : Activity() {
                 webView.visibility = View.VISIBLE
             }
 
-            override fun onPageFinished(
-                view: WebView,
-                url: String
-            ) {
-                progressBar.visibility = View.GONE
-            }
+        override fun onPageFinished(
+    view: WebView,
+    url: String
+) {
+    progressBar.visibility = View.GONE
+
+    CookieManager.getInstance().flush()
+
+    registerTokenWithWebsite()
+}
 
             override fun onReceivedError(
                 view: WebView,
@@ -331,47 +348,125 @@ class MainActivity : Activity() {
     }
 
     // Firebase notification permission and FCM token
-    private fun setupFirebaseNotifications() {
+private fun setupFirebaseNotifications() {
 
-        // Android 13 and above notification permission
-        if (Build.VERSION.SDK_INT >= 33) {
+    if (Build.VERSION.SDK_INT >= 33) {
 
-            if (
-                checkSelfPermission(
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
+        if (
+            checkSelfPermission(
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST
+            )
+        }
+    }
 
-                requestPermissions(
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    NOTIFICATION_PERMISSION_REQUEST
-                )
+    FirebaseMessaging.getInstance().token
+        .addOnCompleteListener { task ->
+
+            if (!task.isSuccessful) {
+                Log.e(TAG, "FCM token retrieval failed", task.exception)
+                return@addOnCompleteListener
+            }
+
+            fcmToken = task.result
+
+            Log.d(TAG, "FCM token retrieved successfully")
+
+            if (::webView.isInitialized) {
+                registerTokenWithWebsite()
             }
         }
+}
 
-        // Get Firebase Cloud Messaging token
-        FirebaseMessaging.getInstance().token
-            .addOnCompleteListener { task ->
+private fun registerTokenWithWebsite() {
 
-                if (!task.isSuccessful) {
+    val token = fcmToken ?: return
 
-                    Log.e(
-                        TAG,
-                        "FCM token retrieval failed",
-                        task.exception
-                    )
+    val currentUrl = webView.url ?: return
 
-                    return@addOnCompleteListener
+    val uri = Uri.parse(currentUrl)
+
+    if (
+        uri.scheme != "https" ||
+        uri.host !in listOf(
+            "ramusdiagnostics.in",
+            "www.ramusdiagnostics.in"
+        )
+    ) {
+        return
+    }
+
+    val cookie = CookieManager.getInstance()
+        .getCookie(currentUrl) ?: return
+
+    networkExecutor.execute {
+
+        var connection: HttpURLConnection? = null
+
+        try {
+
+            connection = URL(tokenApiUrl)
+                .openConnection() as HttpURLConnection
+
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.doOutput = true
+
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json"
+            )
+
+            connection.setRequestProperty(
+                "X-EasyShoping-App",
+                "1"
+            )
+
+            connection.setRequestProperty(
+                "Cookie",
+                cookie
+            )
+
+            val json = JSONObject()
+            json.put("token", token)
+
+            OutputStreamWriter(
+                connection.outputStream,
+                Charsets.UTF_8
+            ).use {
+                it.write(json.toString())
+            }
+
+            val responseCode = connection.responseCode
+
+            val responseStream =
+                if (responseCode in 200..299) {
+                    connection.inputStream
+                } else {
+                    connection.errorStream
                 }
 
-                val token = task.result
+            val response = responseStream?.bufferedReader()
+                ?.use { it.readText() } ?: ""
 
-                Log.d(TAG, "FCM Token: $token")
+            Log.d(TAG, "Token registration HTTP: $responseCode")
+            Log.d(TAG, "Token registration response: $response")
 
-                // Next step:
-                // Send this token to PHP website backend.
-            }
+        } catch (e: Exception) {
+
+            Log.e(TAG, "Token registration failed", e)
+
+        } finally {
+
+            connection?.disconnect()
+        }
     }
+}
 
     private fun createErrorLayout(): LinearLayout {
 
@@ -539,7 +634,7 @@ class MainActivity : Activity() {
 
             webView.destroy()
         }
-
+        networkExecutor.shutdown()
         super.onDestroy()
     }
 
