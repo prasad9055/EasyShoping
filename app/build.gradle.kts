@@ -39,4 +39,6 @@ dependencies {
 
     // Firebase Cloud Messaging
     implementation("com.google.firebase:firebase-messaging")
+
+    implementation("androidx.core:core-ktx:1.16.0")
 }
