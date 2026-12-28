@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "177604193888",
+    "project_id": "easyshoping-536bb",
+    "storage_bucket": "easyshoping-536bb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:177604193888:android:e2a2bd7d0d14e5cd951d05",
+        "android_client_info": {
+          "package_name": "com.ramus.easyshoping"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAvLNDvPUWI46xk-F6qXXz-K7XOOdgT6FA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
